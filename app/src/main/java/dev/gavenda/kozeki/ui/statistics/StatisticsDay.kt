@@ -192,12 +192,23 @@ private fun DaySummary(day: DailyStats) {
 @Composable
 private fun TimelineRow(entry: TimelineEntry) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            text = formatTime(entry.at),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(72.dp),
-        )
+        // When the sitting began, over when it ended, each beside the line it lines up with.
+        Column(Modifier.width(72.dp)) {
+            val start = formatTime(entry.at)
+            val end = formatTime(entry.until)
+            Text(
+                text = start,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (end != start) {
+                Text(
+                    text = end,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         Column {
             Text(
                 text = entry.book.title,

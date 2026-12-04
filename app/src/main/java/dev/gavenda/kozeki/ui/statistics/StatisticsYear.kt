@@ -60,6 +60,7 @@ internal fun LazyListScope.yearItems(
     today: LocalDate,
     onBookClick: (Book) -> Unit,
     onSetGoal: () -> Unit,
+    onOpenPurchases: (year: Int, month: Int?) -> Unit,
 ) {
     item(key = "year-goal") { YearGoal(year, onSetGoal) }
     item(key = "year-tiles") { YearTiles(year, today) }
@@ -86,7 +87,9 @@ internal fun LazyListScope.yearItems(
     longestBooks(year.completed)
     if (year.spending.isNotEmpty()) {
         item(key = "year-spending") {
-            SpendingCard(year.spending, year.spendingCurrency, monthInitials(), year.spendingPerMonth)
+            SpendingCard(year.spending, year.spendingCurrency, monthInitials(), year.spendingPerMonth) { index ->
+                onOpenPurchases(year.year, index + 1)
+            }
         }
     }
     if (year.completed.isNotEmpty()) {
@@ -353,7 +356,7 @@ private fun LongestBooksCard(longest: Map<LongestKind, List<Pair<Book, Int>>>) {
 
 /**
  * The total spent in each currency of [spending], over a column per entry of [amounts]. Those are
- * in [chartCurrency] alone and go with [labels].
+ * in [chartCurrency] alone and go with [labels]. Tapping a column hands its index to [onOpen].
  */
 @Composable
 internal fun SpendingCard(
@@ -361,6 +364,7 @@ internal fun SpendingCard(
     chartCurrency: String?,
     labels: List<String>,
     amounts: List<Long>,
+    onOpen: (Int) -> Unit,
 ) {
     ChartCard(stringResource(R.string.stats_spending)) {
         spending.forEach { (currency, total) ->
@@ -382,6 +386,7 @@ internal fun SpendingCard(
             bars = bars,
             contentDescription = stringResource(R.string.stats_spending),
             axisText = { formatPrice(it.toLong(), currency) },
+            onBarClick = onOpen,
         )
     }
 }

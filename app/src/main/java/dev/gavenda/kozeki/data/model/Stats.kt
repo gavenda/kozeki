@@ -35,28 +35,39 @@ data class BookReading(
         get() = if (durationMs >= 60_000 && chapters > 0) chapters / (durationMs / 3_600_000.0) else null
 }
 
-/** One line of a day's timeline. */
+/**
+ * One line of a day's timeline: a sitting with one book, which may be several stretches of reading
+ * with short pauses between them.
+ */
 sealed interface TimelineEntry {
     val book: Book
 
-    /** When it happened, which is what the timeline is ordered by. */
+    /** When it began, which is what the timeline is ordered by. */
     val at: Long
 
-    /** A stretch of reading in the built-in reader, placed at when it started. */
+    /** When it ended. The same as [at] for pages entered with no time on record. */
+    val until: Long
+
+    /** Reading in the built-in reader, under the chapter it ended in. */
     data class Session(
         override val book: Book,
         override val at: Long,
+        override val until: Long,
         val durationMs: Long,
         val chapter: String?,
     ) : TimelineEntry
 
-    /** Pages read in a physical copy, placed at when the page reached was entered. */
+    /**
+     * Pages read in a physical copy. Placed at when they were entered, or at the start of the
+     * sitting in the reading mode that turned them.
+     */
     data class Pages(
         override val book: Book,
         override val at: Long,
+        override val until: Long,
         val startPage: Int,
         val endPage: Int,
-        /** How long the sitting in the reading mode that turned these pages was timed, if it was. */
+        /** How long the reading mode timed the sitting that turned these pages, if it did. */
         val durationMs: Long? = null,
     ) : TimelineEntry
 }
@@ -129,6 +140,13 @@ data class YearStats(
     val goalProgress: Float?
         get() = goalBooks?.takeIf { it > 0 }?.let { completed.size.toFloat() / it }
 }
+
+/** The books bought in a stretch of time, the latest purchase first. */
+data class Purchases(
+    val books: List<Book>,
+    /** What the priced ones among [books] cost in total, per currency code. */
+    val spending: Map<String, Long>,
+)
 
 /** Reading totals for one calendar year. */
 data class YearReading(

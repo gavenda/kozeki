@@ -15,6 +15,7 @@ import dev.gavenda.kozeki.data.model.CompletedBook
 import dev.gavenda.kozeki.data.model.DailyStats
 import dev.gavenda.kozeki.data.model.DayReading
 import dev.gavenda.kozeki.data.model.PeriodStats
+import dev.gavenda.kozeki.data.model.Purchases
 import dev.gavenda.kozeki.data.model.TimelineEntry
 import dev.gavenda.kozeki.data.model.YearReading
 import dev.gavenda.kozeki.data.model.YearStats
@@ -155,6 +156,10 @@ class StatsRepository(
         }.flowOn(Dispatchers.Default)
     }
 
+    /** The books bought in [year], or only in its [month] (1 for January) when one is given. */
+    fun observePurchases(year: Int, month: Int?): Flow<Purchases> =
+        library.observeAll().map { purchasesIn(it, year, month) }.flowOn(Dispatchers.Default)
+
     /** Everything on record. Its yearly figures and its monthly average run up to [today]. */
     fun observeAllTime(today: LocalDate): Flow<AllTimeStats> = combine(
         sessions.observeAll(),
@@ -271,10 +276,14 @@ class StatsRepository(
     private fun <T> monthly(value: (Int) -> T): List<T> = (1..12).map(value)
 }
 
+/** A pause no longer than this between two stretches of reading one book keeps them one sitting. */
+internal const val SITTING_GAP_MS = 15 * 60_000L
+
 /**
  * A day's reading in the order it happened: its [sessions] in the reader and the pages of
- * [physical] copies entered on it, leaving out books that no longer exist. Kept apart from the
- * database so that it can be tested without one.
+ * [physical] copies entered on it, leaving out books that no longer exist. Stretches of one book
+ * with short pauses between them are told as one sitting, so that pausing and resuming does not
+ * add a line each time. Kept apart from the database so that it can be tested without one.
  */
 internal fun timeline(
     sessions: List<ReadingSessionEntity>,
@@ -290,13 +299,76 @@ internal fun timeline(
                 reading.recordedAt in it.startedAt..it.endedAt
         }
         sitting?.let { folded += it.id }
-        TimelineEntry.Pages(book, reading.recordedAt, reading.startPage, reading.endPage, sitting?.durationMs)
+        TimelineEntry.Pages(
+            book = book,
+            at = sitting?.startedAt ?: reading.recordedAt,
+            until = maxOf(reading.recordedAt, sitting?.endedAt ?: reading.recordedAt),
+            startPage = reading.startPage,
+            endPage = reading.endPage,
+            durationMs = sitting?.durationMs,
+        )
     }
     val read = sessions.filter { it.id !in folded }.mapNotNull { session ->
         val book = books[session.bookId] ?: return@mapNotNull null
-        TimelineEntry.Session(book, session.startedAt, session.durationMs, session.endChapter ?: session.startChapter)
+        TimelineEntry.Session(
+            book = book,
+            at = session.startedAt,
+            until = session.endedAt,
+            durationMs = session.durationMs,
+            chapter = session.endChapter ?: session.startChapter,
+        )
     }
-    return (read + entered).sortedBy { it.at }
+    return sittings((read + entered).sortedBy { it.at })
+}
+
+/** [entries], in order, with each run of one book whose pauses are no longer than [SITTING_GAP_MS] made one. */
+private fun sittings(entries: List<TimelineEntry>): List<TimelineEntry> {
+    val runs = mutableListOf<MutableList<TimelineEntry>>()
+    for (entry in entries) {
+        val run = runs.lastOrNull()
+        if (run != null && run.first().book.id == entry.book.id && entry.at - run.maxOf { it.until } <= SITTING_GAP_MS) {
+            run += entry
+        } else {
+            runs += mutableListOf(entry)
+        }
+    }
+    return runs.map(::sitting)
+}
+
+/**
+ * One line for a [run] of one book. Pages turned make it a line of pages, from where the first
+ * entry began to where the last one ended, with all the time of the run; otherwise it is a session
+ * under the last chapter reached.
+ */
+private fun sitting(run: List<TimelineEntry>): TimelineEntry {
+    if (run.size == 1) return run.single()
+    val first = run.first()
+    val until = run.maxOf { it.until }
+    val timed = run.mapNotNull {
+        when (it) {
+            is TimelineEntry.Session -> it.durationMs
+            is TimelineEntry.Pages -> it.durationMs
+        }
+    }
+    val pages = run.filterIsInstance<TimelineEntry.Pages>()
+    return if (pages.isEmpty()) {
+        TimelineEntry.Session(
+            book = first.book,
+            at = first.at,
+            until = until,
+            durationMs = timed.sum(),
+            chapter = run.filterIsInstance<TimelineEntry.Session>().lastOrNull { it.chapter != null }?.chapter,
+        )
+    } else {
+        TimelineEntry.Pages(
+            book = first.book,
+            at = first.at,
+            until = until,
+            startPage = pages.first().startPage,
+            endPage = pages.last().endPage,
+            durationMs = timed.takeIf { it.isNotEmpty() }?.sum(),
+        )
+    }
 }
 
 /**
@@ -393,6 +465,17 @@ internal fun allTimeStats(
         spendingCurrency = mainCurrency,
         chapters = sessions.sumOf { it.chapters },
     )
+}
+
+/**
+ * The [books] bought in [year], or only in its [month] when one is given, the latest first. A book
+ * with no price on record is listed all the same; it only adds nothing to the totals.
+ */
+internal fun purchasesIn(books: List<Book>, year: Int, month: Int?): Purchases {
+    val bought = books
+        .filter { book -> book.purchasedOn?.let { it.year == year && (month == null || it.monthValue == month) } == true }
+        .sortedWith(compareByDescending<Book> { it.purchasedOn }.thenBy { it.title })
+    return Purchases(bought, spendingByCurrency(bought.filter { it.purchasePriceMinor != null }))
 }
 
 /**

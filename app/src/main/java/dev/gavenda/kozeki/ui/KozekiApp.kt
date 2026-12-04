@@ -87,11 +87,13 @@ import dev.gavenda.kozeki.ui.navigation.ComicReaderRoute
 import dev.gavenda.kozeki.ui.navigation.ReaderRoute
 import dev.gavenda.kozeki.ui.navigation.SettingsRoute
 import dev.gavenda.kozeki.ui.navigation.ExtensionReposRoute
+import dev.gavenda.kozeki.ui.navigation.PurchasesRoute
 import dev.gavenda.kozeki.ui.navigation.StatisticsRoute
 import dev.gavenda.kozeki.ui.navigation.TopLevelDestination
 import dev.gavenda.kozeki.ui.reader.ReaderScreen
 import dev.gavenda.kozeki.ui.settings.ExtensionReposScreen
 import dev.gavenda.kozeki.ui.settings.SettingsScreen
+import dev.gavenda.kozeki.ui.statistics.PurchasesScreen
 import dev.gavenda.kozeki.ui.statistics.StatisticsScreen
 import dev.gavenda.kozeki.ui.theme.AppTheme
 import java.time.LocalDate
@@ -180,6 +182,7 @@ fun KozekiApp(
                     StatisticsScreen(
                         onOpenBook = { nav.open(BookRoute(it)) },
                         onOpenSettings = { nav.open(SettingsRoute) },
+                        onOpenPurchases = { year, month -> nav.open(PurchasesRoute(year, month)) },
                     )
                 }
                 entry<DayRoute> { route ->
@@ -187,8 +190,18 @@ fun KozekiApp(
                     StatisticsScreen(
                         onOpenBook = { nav.open(BookRoute(it)) },
                         onOpenSettings = { nav.open(SettingsRoute) },
+                        onOpenPurchases = { year, month -> nav.open(PurchasesRoute(year, month)) },
                         initialDate = LocalDate.ofEpochDay(route.epochDay),
                         onBack = nav::back,
+                    )
+                }
+                entry<PurchasesRoute> { route ->
+                    val nav = rememberEntryNavigator(backStack)
+                    PurchasesScreen(
+                        year = route.year,
+                        month = route.month,
+                        onBack = nav::back,
+                        onOpenBook = { nav.open(BookRoute(it)) },
                     )
                 }
                 entry<AddBookRoute> {

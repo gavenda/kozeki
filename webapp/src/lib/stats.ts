@@ -291,9 +291,17 @@ export function pagesPerHour(reading: BookReading): number | null {
 	return reading.durationMs >= 60_000 && reading.pages > 0 ? reading.pages / (reading.durationMs / 3_600_000) : null;
 }
 
+/**
+ * One line of a day's timeline: a sitting with one book, which may be several stretches of reading
+ * with short pauses between them. [at] is when it began and [until] when it ended, the same for
+ * pages entered with no time on record.
+ */
 export type TimelineEntry =
-	| { kind: 'session'; book: Book; at: number; durationMs: number; chapter?: string }
-	| { kind: 'pages'; book: Book; at: number; startPage: number; endPage: number; durationMs?: number };
+	| { kind: 'session'; book: Book; at: number; until: number; durationMs: number; chapter?: string }
+	| { kind: 'pages'; book: Book; at: number; until: number; startPage: number; endPage: number; durationMs?: number };
+
+/** A pause no longer than this between two stretches of reading one book keeps them one sitting. */
+export const SITTING_GAP_MS = 15 * 60_000;
 
 function perDay(sessions: ReadingSession[], paper: PhysicalReading[], start: number, endExclusive: number): DayReading[] {
 	return Array.from({ length: endExclusive - start }, (_, index) => {
@@ -368,7 +376,8 @@ export function withPaperTime(reader: BookReading[], paper: BookReading[]): Book
 
 /**
  * A day's [sessions] and the pages [entered] on it, in the order they happened. A sitting timed in
- * the reading mode is told by the pages it turned, which carry its time.
+ * the reading mode is told by the pages it turned, which carry its time, from when it began.
+ * Stretches of one book with short pauses between them are told as one sitting.
  */
 export function timelineOf(sessions: ReadingSession[], entered: PhysicalReading[], byId: Map<string, Book>): TimelineEntry[] {
 	const folded = new Set<string>();
@@ -388,7 +397,8 @@ export function timelineOf(sessions: ReadingSession[], entered: PhysicalReading[
 			{
 				kind: 'pages' as const,
 				book,
-				at: row.recordedAt,
+				at: sitting?.startedAt ?? row.recordedAt,
+				until: Math.max(row.recordedAt, sitting?.endedAt ?? row.recordedAt),
 				startPage: row.startPage,
 				endPage: row.endPage,
 				durationMs: sitting?.durationMs,
@@ -398,9 +408,58 @@ export function timelineOf(sessions: ReadingSession[], entered: PhysicalReading[
 	const read = sessions.flatMap((row) => {
 		const book = byId.get(row.bookId);
 		if (!book || folded.has(row.id)) return [];
-		return [{ kind: 'session' as const, book, at: row.startedAt, durationMs: row.durationMs, chapter: row.endChapter ?? row.startChapter }];
+		return [
+			{
+				kind: 'session' as const,
+				book,
+				at: row.startedAt,
+				until: row.endedAt,
+				durationMs: row.durationMs,
+				chapter: row.endChapter ?? row.startChapter,
+			},
+		];
 	});
-	return [...read, ...pages].sort((a, b) => a.at - b.at);
+	return sittings([...read, ...pages].sort((a, b) => a.at - b.at));
+}
+
+/** [entries], in order, with each run of one book whose pauses are no longer than [SITTING_GAP_MS] made one. */
+function sittings(entries: TimelineEntry[]): TimelineEntry[] {
+	const runs: TimelineEntry[][] = [];
+	for (const entry of entries) {
+		const run = runs.at(-1);
+		if (run && run[0].book.id === entry.book.id && entry.at - Math.max(...run.map((it) => it.until)) <= SITTING_GAP_MS) {
+			run.push(entry);
+		} else {
+			runs.push([entry]);
+		}
+	}
+	return runs.map(sitting);
+}
+
+/**
+ * One line for a [run] of one book. Pages turned make it a line of pages, from where the first
+ * entry began to where the last one ended, with all the time of the run; otherwise it is a session
+ * under the last chapter reached.
+ */
+function sitting(run: TimelineEntry[]): TimelineEntry {
+	if (run.length === 1) return run[0];
+	const [first] = run;
+	const until = Math.max(...run.map((it) => it.until));
+	const timed = run.flatMap((it) => (it.durationMs != null ? [it.durationMs] : []));
+	const pages = run.filter((it) => it.kind === 'pages');
+	if (!pages.length) {
+		const chapter = run.flatMap((it) => (it.kind === 'session' && it.chapter ? [it.chapter] : [])).at(-1);
+		return { kind: 'session', book: first.book, at: first.at, until, durationMs: sum(timed), chapter };
+	}
+	return {
+		kind: 'pages',
+		book: first.book,
+		at: first.at,
+		until,
+		startPage: pages[0].startPage,
+		endPage: pages.at(-1)!.endPage,
+		durationMs: timed.length ? sum(timed) : undefined,
+	};
 }
 
 export interface DayStats {

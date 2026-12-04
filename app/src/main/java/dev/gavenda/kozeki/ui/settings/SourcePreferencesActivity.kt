@@ -126,7 +126,7 @@ private fun SourcePreferencesScreen(source: ConfigurableSource, onBack: () -> Un
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val groups = remember(screen) { screen.groups() }
             LazyColumn(
-                modifier = Modifier.widthIn(max = 720.dp),
+                modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     top = innerPadding.calculateTopPadding(),

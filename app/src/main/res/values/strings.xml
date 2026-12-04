@@ -643,6 +643,7 @@
     <string name="stats_length_pages">%1$d p.</string>
     <string name="stats_length_chapters">%1$d ch.</string>
     <string name="stats_spending">Spent on books</string>
+    <string name="stats_purchases_empty">No books bought.</string>
     <string name="stats_since">Since %1$s</string>
     <string name="stats_books_per_year">Books finished per year</string>
     <string name="stats_time_per_year">Reading time per year</string>

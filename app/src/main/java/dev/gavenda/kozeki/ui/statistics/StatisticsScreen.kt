@@ -71,6 +71,7 @@ import kotlin.math.roundToInt
 fun StatisticsScreen(
     onOpenBook: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPurchases: (year: Int, month: Int?) -> Unit,
     initialDate: LocalDate? = null,
     onBack: (() -> Unit)? = null,
     viewModel: StatisticsViewModel = koinViewModel(key = "statistics-$initialDate") { statisticsViewModel(initialDate) },
@@ -84,6 +85,7 @@ fun StatisticsScreen(
         onSelectDate = viewModel::selectDate,
         onBookClick = { onOpenBook(it.id) },
         onSettingsClick = onOpenSettings,
+        onOpenPurchases = onOpenPurchases,
         onBack = onBack,
     )
 }
@@ -98,6 +100,7 @@ fun StatisticsContent(
     onBookClick: (Book) -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPurchases: (year: Int, month: Int?) -> Unit = { _, _ -> },
     onBack: (() -> Unit)? = null,
 ) {
     // Each bar gets a behavior of its kind. A collapsing one with no bar to collapse would take
@@ -138,7 +141,7 @@ fun StatisticsContent(
     ) { innerPadding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
-                modifier = Modifier.widthIn(max = 840.dp),
+                modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -166,8 +169,8 @@ fun StatisticsContent(
                 when (state.range) {
                     StatsRange.DAY -> state.day?.let { dayItems(it, state.today, onSelectDate, onBookClick) }
                     StatsRange.WEEK, StatsRange.MONTH -> state.period?.let { periodItems(it, state.range, onBookClick) }
-                    StatsRange.YEAR -> state.year?.let { yearItems(it, state.today, onBookClick, onSettingsClick) }
-                    StatsRange.ALL -> state.allTime?.let { allTimeItems(it, onBookClick) }
+                    StatsRange.YEAR -> state.year?.let { yearItems(it, state.today, onBookClick, onSettingsClick, onOpenPurchases) }
+                    StatsRange.ALL -> state.allTime?.let { allTimeItems(it, onBookClick, onOpenPurchases) }
                 }
             }
         }

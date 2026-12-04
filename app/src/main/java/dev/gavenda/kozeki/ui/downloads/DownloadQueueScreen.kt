@@ -181,7 +181,7 @@ fun DownloadQueueContent(
 
             else -> Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
-                    modifier = Modifier.widthIn(max = 720.dp),
+                    modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                     contentPadding = PaddingValues(bottom = 16.dp),
                 ) {
                     state.comics.forEach { comic ->

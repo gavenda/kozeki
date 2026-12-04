@@ -53,7 +53,13 @@ const headline = computed(() =>
 				<h2 class="section-title">{{ s.stats.timeline }}</h2>
 				<div class="flex flex-col gap-3">
 					<div v-for="(entry, index) in stats.timeline" :key="index" class="flex gap-3">
-						<span class="w-18 shrink-0 type-label-large text-on-surface-variant">{{ formatTime(entry.at) }}</span>
+						<!-- When the sitting began, over when it ended, each beside the line it lines up with. -->
+						<span class="w-18 shrink-0 text-on-surface-variant">
+							<span class="block type-label-large">{{ formatTime(entry.at) }}</span>
+							<span v-if="formatTime(entry.until) !== formatTime(entry.at)" class="block type-body-small">
+								{{ formatTime(entry.until) }}
+							</span>
+						</span>
 						<span class="min-w-0">
 							<span class="block truncate type-body-medium">{{ entry.book.title }}</span>
 							<span class="block type-body-small text-on-surface-variant">

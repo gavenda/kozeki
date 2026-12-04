@@ -124,7 +124,7 @@ fun SeriesContent(
     ) { innerPadding ->
         Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
-                modifier = Modifier.widthIn(max = 720.dp),
+                modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                 // Room for the last row above the toolbar.
                 contentPadding = PaddingValues(bottom = if (selection.active) SelectionToolbarRoom else 0.dp),
             ) {

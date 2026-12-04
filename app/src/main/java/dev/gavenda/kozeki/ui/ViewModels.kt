@@ -23,6 +23,7 @@ import dev.gavenda.kozeki.ui.reader.ReaderViewModel
 import dev.gavenda.kozeki.ui.search.SearchViewModel
 import dev.gavenda.kozeki.ui.settings.ExtensionReposViewModel
 import dev.gavenda.kozeki.ui.settings.SettingsViewModel
+import dev.gavenda.kozeki.ui.statistics.PurchasesViewModel
 import dev.gavenda.kozeki.ui.statistics.StatisticsViewModel
 import java.time.LocalDate
 import org.koin.core.context.GlobalContext
@@ -59,6 +60,8 @@ fun accountGateViewModel() = AccountGateViewModel(koin.get(), koin.get(), koin.g
 fun calendarViewModel() = CalendarViewModel(koin.get(), koin.get())
 
 fun statisticsViewModel(initialDate: LocalDate?) = StatisticsViewModel(koin.get(), koin.get(), initialDate)
+
+fun purchasesViewModel(year: Int, month: Int?) = PurchasesViewModel(year, month, koin.get())
 
 fun foundBookViewModel(result: BookMetadata) =
     FoundBookViewModel(result, koin.get(), koin.get(), koin.get())

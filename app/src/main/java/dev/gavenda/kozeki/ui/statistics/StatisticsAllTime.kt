@@ -38,7 +38,11 @@ import kotlin.math.roundToInt
 private const val YEAR_LABELS_SHOWN = 6
 
 /** The all-time view: what has added up since the start, then the year view's charts with a column per year. */
-internal fun LazyListScope.allTimeItems(stats: AllTimeStats, onBookClick: (Book) -> Unit) {
+internal fun LazyListScope.allTimeItems(
+    stats: AllTimeStats,
+    onBookClick: (Book) -> Unit,
+    onOpenPurchases: (year: Int, month: Int?) -> Unit,
+) {
     if (stats.isEmpty) {
         item(key = "all-time-empty") {
             EmptyState(
@@ -81,11 +85,13 @@ internal fun LazyListScope.allTimeItems(stats: AllTimeStats, onBookClick: (Book)
     longestBooks(stats.completed)
     if (stats.spending.isNotEmpty()) {
         item(key = "all-time-spending") {
+            val years = stats.spendingPerYear.keys.toList()
             SpendingCard(
                 spending = stats.spending,
                 chartCurrency = stats.spendingCurrency,
-                labels = yearLabels(stats.spendingPerYear.keys.toList()),
+                labels = yearLabels(years),
                 amounts = stats.spendingPerYear.values.toList(),
+                onOpen = { onOpenPurchases(years[it], null) },
             )
         }
     }

@@ -66,6 +66,10 @@ data class FoundBookRoute(val metadata: String) : NavKey
 @Serializable
 data class DayRoute(val epochDay: Long) : NavKey
 
+/** The books bought in [year], or only in its [month] (1 for January), reached from the spending chart. */
+@Serializable
+data class PurchasesRoute(val year: Int, val month: Int? = null) : NavKey
+
 /** The three destinations in the navigation bar and rail. */
 enum class TopLevelDestination(
     val route: NavKey,

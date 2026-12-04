@@ -73,6 +73,8 @@ data class ChartReference(val value: Float, val label: String)
  * @param contentDescription Read out in place of the drawing; it should carry the values.
  * @param axisText Formats the axis ticks, which are rounded to clean numbers.
  * @param wholeNumbers The values are counts, so a tick is never placed between two integers.
+ * @param onBarClick When given, tapping a column that has a value opens what it stands for, with its
+ *   index, in place of selecting it. An empty column does nothing.
  */
 @Composable
 fun ColumnChart(
@@ -83,9 +85,11 @@ fun ColumnChart(
     reference: ChartReference? = null,
     wholeNumbers: Boolean = false,
     height: Dp = 180.dp,
+    onBarClick: ((Int) -> Unit)? = null,
 ) {
     var selectedIndex by remember(bars) { mutableStateOf<Int?>(null) }
     val currentBars by rememberUpdatedState(bars)
+    val currentOnBarClick by rememberUpdatedState(onBarClick)
 
     val textMeasurer = rememberTextMeasurer()
     val axisStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -117,7 +121,12 @@ fun ColumnChart(
                     if (count == 0 || offset.x < gutter) return@detectTapGestures
                     val slot = (size.width - gutter) / count
                     val index = ((offset.x - gutter) / slot).toInt().coerceIn(0, count - 1)
-                    selectedIndex = if (selectedIndex == index) null else index
+                    val open = currentOnBarClick
+                    if (open == null) {
+                        selectedIndex = if (selectedIndex == index) null else index
+                    } else if (currentBars[index].value > 0f) {
+                        open(index)
+                    }
                 }
             },
     ) {

@@ -197,7 +197,7 @@ fun ExtensionReposContent(
         } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
-                    modifier = Modifier.widthIn(max = 720.dp),
+                    modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         top = innerPadding.calculateTopPadding(),
